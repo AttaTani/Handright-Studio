@@ -48,10 +48,22 @@
 
 ## 快速开始
 
-### 1. 安装依赖并启动 Web 工作台
+### 0. 直接下载预编译桌面版（Windows / macOS，推荐普通用户）
+
+前往 [GitHub Releases](https://github.com/AttaTani/Handright-Studio/releases) 下载对应系统的安装包（均已内置 **Rust 原生像素内核** 与 10 款手写字体，开箱即用）：
+
+- **Windows 10/11 (x64)**：
+  - `Handright-Studio-Setup-x64.exe`（标准向导安装版，自动创建快捷方式与卸载项）
+  - `Handright-Studio-Windows-x64-portable.zip`（免安装绿色便携版，解压后双击 `Handright Studio.exe` 即用）
+  - *首次运行提示*：因未购买商业代码签名证书，若 Windows SmartScreen 弹出安全拦截，点击 **「更多信息」→「仍要运行」** 即可。
+- **macOS (Apple Silicon / arm64)**：
+  - `Handright-Studio-macOS-arm64.zip`（解压后把 `Handright Studio.app` 拖入「应用程序」）
+  - *首次运行提示*：若提示“无法验证开发者”，右键点击应用选「打开」，或在终端执行 `xattr -dr com.apple.quarantine "/Applications/Handright Studio.app"`。
+
+### 1. 从源码启动 Web / 桌面工作台
 
 ```bash
-git clone https://github.com/<your-username>/Handright-Studio.git
+git clone https://github.com/AttaTani/Handright-Studio.git
 cd Handright-Studio
 
 python3 -m venv .venv
@@ -62,7 +74,7 @@ pip install -r requirements-web.txt
 python run_web.py
 ```
 
-桌面端（pywebview）直接运行 `python run_desktop.py`。
+桌面端（pywebview）安装 `pip install -r requirements-desktop.txt` 后运行 `python run_desktop.py`。
 
 ### 2. 编译 Rust 原生加速内核（可选，强烈推荐）
 

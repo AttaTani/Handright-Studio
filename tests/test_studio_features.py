@@ -184,3 +184,19 @@ def test_fastapi_endpoints_end_to_end():
     r_pdf = client.post("/api/export/pdf", json=payload)
     assert r_pdf.status_code == 200
     assert r_pdf.content.startswith(b"%PDF")
+
+
+def test_frozen_data_dir_resolution_across_platforms(monkeypatch):
+    from src.backend.config import _resolve_frozen_data_dir
+
+    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\Tester\AppData\Local")
+    win_dir = _resolve_frozen_data_dir("win32")
+    assert win_dir.endswith(os.path.join("Handright Studio", "data"))
+    assert "Tester" in win_dir
+
+    mac_dir = _resolve_frozen_data_dir("darwin")
+    assert os.path.join("Library", "Application Support", "Handright Studio", "data") in mac_dir
+
+    monkeypatch.setenv("XDG_DATA_HOME", "/tmp/xdg_test")
+    linux_dir = _resolve_frozen_data_dir("linux")
+    assert linux_dir == os.path.join("/tmp/xdg_test", "Handright Studio", "data")

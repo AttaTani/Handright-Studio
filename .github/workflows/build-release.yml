@@ -1,0 +1,190 @@
+name: Build & Release Desktop Apps
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            platform: windows
+          - name: macOS arm64
+            os: macos-latest
+            platform: macos
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust_kernel
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-desktop.txt pytest httpx
+
+      - name: Run Rust unit tests & build handright_native wheel
+        working-directory: rust_kernel
+        run: |
+          cargo test --release
+          maturin build --release --out dist_wheels
+
+      - name: Install handright_native wheel
+        shell: bash
+        run: |
+          pip install --force-reinstall rust_kernel/dist_wheels/*.whl
+          python -c "from handright._core import is_native_kernel_enabled; assert is_native_kernel_enabled(), 'Native kernel not loaded'; print('handright_native loaded successfully')"
+
+      - name: Run full Python test suite
+        run: |
+          pytest tests/ handright/tests/ -v
+
+      - name: Determine package version
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.1.0-dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build desktop bundle with PyInstaller
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: |
+          pyinstaller --clean --noconfirm "Handright Studio.spec"
+
+      - name: Verify & package Windows artifacts (Portable ZIP + Inno Setup)
+        if: matrix.platform == 'windows' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $distDir = "dist\Handright Studio"
+          $exePath = Join-Path $distDir "Handright Studio.exe"
+          if (-not (Test-Path $exePath)) { throw "Missing executable: $exePath" }
+
+          $pyd = Get-ChildItem -Path $distDir -Recurse -Filter "handright_native*.pyd"
+          if (-not $pyd) { throw "Missing Rust native extension handright_native*.pyd in $distDir" }
+          Write-Host "Found native kernel:" $pyd.FullName
+
+          $font = Get-ChildItem -Path $distDir -Recurse -Filter "yozai_regular.ttf"
+          if (-not $font) { throw "Missing bundled font yozai_regular.ttf" }
+
+          $html = Get-ChildItem -Path $distDir -Recurse -Filter "index.html"
+          if (-not $html) { throw "Missing frontend index.html" }
+
+          $wv2 = Get-ChildItem -Path $distDir -Recurse -Filter "WebView2Loader.dll"
+          if ($wv2) { Write-Host "Found WebView2Loader.dll:" $wv2.FullName }
+
+          New-Item -ItemType Directory -Force -Path "release_assets" | Out-Null
+
+          # 1. Portable ZIP
+          Compress-Archive -Path $distDir -DestinationPath "release_assets\Handright-Studio-Windows-x64-portable.zip" -Force
+
+          # 2. Inno Setup Installer (.exe)
+          $isccCmd = Get-Command iscc -ErrorAction SilentlyContinue
+          $iscc = if ($isccCmd) { $isccCmd.Source } else { "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          $appVer = "${{ steps.ver.outputs.version }}"
+          $setupVer = ($appVer -replace '-.*$', '')
+          & $iscc "/DAppVersion=$setupVer" "installer\windows\handright_studio.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+          $setupExe = "dist\Handright-Studio-Setup-x64.exe"
+          if (-not (Test-Path $setupExe)) { throw "Missing installer output: $setupExe" }
+          Copy-Item $setupExe "release_assets\Handright-Studio-Setup-x64.exe" -Force
+          Get-ChildItem "release_assets" | Format-Table Name, Length
+
+      - name: Verify & package macOS artifact (.app ZIP)
+        if: matrix.platform == 'macos' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "dist/Handright Studio.app"
+          find "dist/Handright Studio.app" -name "handright_native*.so" | grep -q .
+          find "dist/Handright Studio.app" -name "yozai_regular.ttf" | grep -q .
+          find "dist/Handright Studio.app" -name "index.html" | grep -q .
+
+          mkdir -p release_assets
+          ditto -c -k --sequesterRsrc --keepParent "dist/Handright Studio.app" "release_assets/Handright-Studio-macOS-arm64.zip"
+          ls -lh release_assets/
+
+      - name: Upload build artifacts
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: handright-studio-${{ matrix.platform }}
+          path: release_assets/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: test-and-build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release_assets/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Handright Studio ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## Handright Studio ${{ github.ref_name }}
+
+            内置 **Rust (`PyO3 + Rayon`) 原生像素内核**（27.8×~48.7× 内核加速）、国标 400 字作文稿纸与信纸、10 款免费可商用手写字体、双模式拟真涂改系统及 PDF / Word / ZIP 导出。
+
+            ### 下载说明
+
+            | 平台 | 文件 | 说明 |
+            | --- | --- | --- |
+            | **Windows 10/11 (x64)** | `Handright-Studio-Setup-x64.exe` | 标准向导安装包（支持普通用户权限安装、自动创建快捷方式与卸载项） |
+            | **Windows 10/11 (x64)** | `Handright-Studio-Windows-x64-portable.zip` | 绿色便携版（解压后双击 `Handright Studio.exe` 直接运行，免安装） |
+            | **macOS (Apple Silicon)** | `Handright-Studio-macOS-arm64.zip` | 解压后将 `Handright Studio.app` 拖入「应用程序」文件夹 |
+
+            ### 首次运行安全提示
+            - **Windows**：未签名应用首次双击若触发 Microsoft Defender SmartScreen 提示，点击 **「更多信息」→「仍要运行」** 即可。
+            - **macOS**：若提示“无法验证开发者”，请右键点击应用选择「打开」，或在终端运行：`xattr -dr com.apple.quarantine "/Applications/Handright Studio.app"`。
+          files: |
+            release_assets/Handright-Studio-Setup-x64.exe
+            release_assets/Handright-Studio-Windows-x64-portable.zip
+            release_assets/Handright-Studio-macOS-arm64.zip
