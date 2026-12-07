@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Handright Studio - 现代化专业手写模拟工作台</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Vue 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    /* 自定义滚动条与防选 */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.4); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(107, 114, 128, 0.7); }
+    [v-cloak] { display: none; }
+    .slider-track {
+      accent-color: #4f46e5;
+    }
+    /* 移动端输入框字号防Safari缩放 */
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+    @media (min-width: 1024px) {
+      input, select, textarea {
+        font-size: 13px !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-950 text-gray-800 dark:text-gray-100 font-sans antialiased h-screen overflow-hidden transition-colors duration-200 flex flex-col">
+  <!-- 自绘矢量 SVG 图标集（统一 24x24 线性风格，支持亮暗主题 currentColor） -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+    <!-- 品牌钢笔尖 -->
+    <symbol id="icon-brand-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+      <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+      <path d="M2 2l7.586 7.586"/>
+      <circle cx="11" cy="11" r="2"/>
+    </symbol>
+    <!-- 随机骰子 -->
+    <symbol id="icon-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="3.5"/>
+      <circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/>
+      <circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>
+      <circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/>
+      <circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/>
+    </symbol>
+    <!-- 浅色太阳 -->
+    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
+    </symbol>
+    <!-- 深色月亮 -->
+    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>
+    </symbol>
+    <!-- 打开文件夹 -->
+    <symbol id="icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2v8.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+    </symbol>
+    <!-- 段首缩进 -->
+    <symbol id="icon-indent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 6h18M11 12h10M11 18h10"/>
+      <path d="M3 10l4 2.5L3 15"/>
+    </symbol>
+    <!-- 剪刀/缩减空行 -->
+    <symbol id="icon-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="6.5" cy="6.5" r="2.5"/>
+      <circle cx="6.5" cy="17.5" r="2.5"/>
+      <path d="M20 4L8.5 15.5M14.5 14.5L20 20M8.5 8.5L12 12"/>
+    </symbol>
+    <!-- 清洗空格 -->
+    <symbol id="icon-clean-space" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 7h16M4 12h10M4 17h7"/>
+      <path d="M16 14l4 4m0-4l-4 4"/>
+    </symbol>
+    <!-- 涂改笔迹（自定义手写涂抹图标） -->
+    <symbol id="icon-smudge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 16.5c2.5-3.2 4.5-3.2 6 0s3.5 3.2 6 0 2.5-3 4-1"/>
+      <path d="M5 10.5l9-6.5 3.5 3.5-9 6.5L5 15v-4.5z"/>
+    </symbol>
+    <!-- 右箭头 -->
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
+    </symbol>
+    <!-- 左/右翻页箭头 -->
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 6l-6 6 6 6"/>
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 6l6 6-6 6"/>
+    </symbol>
+    <!-- 缩小 / 放大 -->
+    <symbol id="icon-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="M20 20l-3.8-3.8M8 11h6"/>
+    </symbol>
+    <symbol id="icon-zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="M20 20l-3.8-3.8M11 8v6M8 11h6"/>
+    </symbol>
+    <!-- 加载转圈 -->
+    <symbol id="icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <path d="M12 3a9 9 0 1 0 9 9" opacity="0.25"/>
+      <path d="M12 3a9 9 0 0 1 9 9"/>
+    </symbol>
+    <!-- 复制 -->
+    <symbol id="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="11" height="11" rx="2"/>
+      <path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <!-- 下载单页图 -->
+    <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 4v11m0 0l-4-4m4 4l4-4"/>
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+    </symbol>
+    <!-- 压缩包 / 全部图片 -->
+    <symbol id="icon-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 7.5L12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+      <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+    </symbol>
+    <!-- PDF 文档 -->
+    <symbol id="icon-file-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/>
+      <path d="M14 3v5h5M9 13h6M9 17h4"/>
+    </symbol>
+    <!-- DOCX / 编辑文档 -->
+    <symbol id="icon-file-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+      <path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5z"/>
+    </symbol>
+    <!-- 预览眼睛 -->
+    <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"/>
+      <circle cx="12" cy="12" r="2.8"/>
+    </symbol>
+    <!-- 参数调节滑杆 -->
+    <symbol id="icon-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 6h16M4 12h16M4 18h16"/>
+      <circle cx="9" cy="6" r="2" fill="currentColor"/>
+      <circle cx="15" cy="12" r="2" fill="currentColor"/>
+      <circle cx="10" cy="18" r="2" fill="currentColor"/>
+    </symbol>
+    <!-- 提示灯泡 -->
+    <symbol id="icon-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 18h6M10 21h4"/>
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/>
+    </symbol>
+    <!-- 预设图标：规整端正 -->
+    <symbol id="icon-preset-neat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="4" width="16" height="16" rx="2.5"/>
+      <path d="M4 12h16M12 4v16"/>
+    </symbol>
+    <!-- 预设图标：自然随笔 -->
+    <symbol id="icon-preset-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"/>
+      <path d="M14 20h6"/>
+    </symbol>
+    <!-- 预设图标：匆忙赶工 -->
+    <symbol id="icon-preset-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z"/>
+    </symbol>
+    <!-- 预设图标：随意草写 -->
+    <symbol id="icon-preset-feather" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 4c-5.5.5-10.5 3.5-13.5 9.5L4 20l6.5-2.5C16.5 14.5 19.5 9.5 20 4z"/>
+      <path d="M4 20l10-10"/>
+    </symbol>
+  </svg>
+
+  <div id="app" v-cloak class="h-full flex flex-col overflow-hidden">
+    
+    <!-- 顶部导航条 (响应式适配) -->
+    <header class="h-13 md:h-14 border-b border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-gray-900/90 backdrop-blur px-3 md:px-5 flex items-center justify-between shrink-0 z-30">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+          <svg class="w-4 h-4 md:w-[18px] md:h-[18px]"><use href="#icon-brand-pen"/></svg>
+        </div>
+        <h1 class="text-sm md:text-base font-semibold tracking-tight text-gray-900 dark:text-white flex items-center gap-1.5">
+          Handright <span class="hidden sm:inline">Studio</span>
+          <span class="text-[10px] md:text-xs px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-medium border border-indigo-200 dark:border-indigo-800">专业版</span>
+        </h1>
+      </div>
+
+      <!-- 桌面端状态统计 (大屏显示) -->
+      <div class="hidden xl:flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+        <span class="bg-gray-50 dark:bg-gray-800 px-2.5 py-1 rounded-md border border-gray-200 dark:border-gray-700">
+          总字数: <strong class="text-gray-700 dark:text-gray-200 font-mono">{{ textCharCount }}</strong>
+        </span>
+        <span class="bg-gray-50 dark:bg-gray-800 px-2.5 py-1 rounded-md border border-gray-200 dark:border-gray-700">
+          耗时: <strong class="text-gray-700 dark:text-gray-200 font-mono">{{ lastRenderTime }}ms</strong>
+        </span>
+      </div>
+
+      <!-- 右侧控制区 -->
+      <div class="flex items-center gap-1.5 md:gap-2">
+        <!-- 移动端一键换随机效果 -->
+        <button @click="reRollSeed" class="lg:hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white flex items-center gap-1.5 shadow-sm active:scale-95 transition">
+          <svg class="w-3.5 h-3.5"><use href="#icon-dice"/></svg>
+          <span>随机</span>
+        </button>
+        <!-- 主题切换 -->
+        <button @click="toggleDark" :title="isDark ? '切换浅色主题' : '切换深色主题'" class="p-1.5 md:p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex items-center justify-center">
+          <svg v-if="isDark" class="w-4 h-4"><use href="#icon-sun"/></svg>
+          <svg v-else class="w-4 h-4"><use href="#icon-moon"/></svg>
+        </button>
+        <a href="https://github.com/Gsllchb/Handright" target="_blank" class="hidden sm:flex text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition text-gray-600 dark:text-gray-300 items-center gap-1">
+          GitHub
+        </a>
+      </div>
+    </header>
+
+    <!-- 主工作区：桌面三栏并排，手机端单栏切换 -->
+    <div class="flex-1 flex overflow-hidden relative">
+      
+      <!-- 左栏：文档导入与原始文字编辑 (桌面固定 / 手机Tab激活) -->
+      <aside 
+        v-show="isDesktop || mobileTab === 'editor'"
+        class="w-full lg:w-80 xl:w-96 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col shrink-0 h-full overflow-hidden"
+      >
+        <!-- 导入按钮组 -->
+        <div class="p-3 md:p-4 border-b border-gray-100 dark:border-gray-800 space-y-2 shrink-0">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">原始文档</span>
+            <input type="file" ref="fileInput" @change="handleFileUpload" accept=".docx,.pdf,.txt,.md" class="hidden">
+            <button @click="$refs.fileInput.click()" :disabled="isLoadingFile" class="text-xs px-2.5 py-1.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900 font-medium transition inline-flex items-center gap-1.5">
+              <svg v-if="!isLoadingFile" class="w-3.5 h-3.5"><use href="#icon-folder"/></svg>
+              <svg v-else class="w-3.5 h-3.5 animate-spin"><use href="#icon-spinner"/></svg>
+              <span v-if="isLoadingFile">解析中...</span>
+              <span v-else>导入 Word/PDF/TXT</span>
+            </button>
+          </div>
+
+          <!-- 快捷排版工具栏 -->
+          <div class="flex items-center gap-1.5 pt-1 overflow-x-auto pb-1">
+            <button @click="formatText('indent')" title="所有段首缩进两字符" class="shrink-0 text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5"><use href="#icon-indent"/></svg>
+              <span>段首缩进</span>
+            </button>
+            <button @click="formatText('blank_lines')" title="清理多余空行" class="shrink-0 text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5"><use href="#icon-scissors"/></svg>
+              <span>缩减空行</span>
+            </button>
+            <button @click="formatText('spaces')" title="去除汉字间多余空格" class="shrink-0 text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5"><use href="#icon-clean-space"/></svg>
+              <span>清洗空格</span>
+            </button>
+            <button @click="insertSmudgeMarkup" title="用 ~~错字~~ 包裹选中文本或插入涂改标记" class="shrink-0 text-xs px-2.5 py-1 rounded bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70 transition inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5"><use href="#icon-smudge"/></svg>
+              <span>标记涂改</span>
+            </button>
+            <button @click="clearText" class="shrink-0 text-xs px-2 py-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 ml-auto transition">
+              清空
+            </button>
+          </div>
+        </div>
+
+        <!-- 文本编辑区 -->
+        <div class="flex-1 p-3 md:p-4 flex flex-col overflow-hidden">
+          <textarea 
+            ref="textEditor"
+            v-model="text" 
+            @input="onTextChange"
+            placeholder="请在此输入或导入文字，支持用 ~~错字~~ 精准标记涂改位置..."
+            class="w-full flex-1 resize-none bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-3 text-sm leading-relaxed text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-sans"
+          ></textarea>
+          <!-- 手机端底栏辅助跳转 -->
+          <div class="lg:hidden pt-2.5 flex justify-between items-center text-xs text-gray-500">
+            <span>{{ textCharCount }} 字</span>
+            <button @click="mobileTab = 'preview'" class="px-3 py-1.5 bg-indigo-600 text-white rounded-md font-medium shadow-sm inline-flex items-center gap-1">
+              <span>查看手写效果</span>
+              <svg class="w-3.5 h-3.5"><use href="#icon-arrow-right"/></svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 中栏：实时画布高保真预览与导出 (桌面居中 / 手机Tab激活) -->
+      <main 
+        v-show="isDesktop || mobileTab === 'preview'"
+        class="flex-1 w-full flex flex-col bg-gray-200/60 dark:bg-gray-950/80 overflow-hidden relative h-full"
+      >
+        <!-- 画布上方控制工具条 (响应式缩放与翻页) -->
+        <div class="h-11 md:h-12 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 backdrop-blur px-3 md:px-4 flex items-center justify-between shrink-0 z-10 gap-1">
+          <!-- 分页器 -->
+          <div class="flex items-center gap-1 md:gap-2">
+            <button @click="prevPage" :disabled="currentPage <= 0" class="px-1.5 py-1 md:px-2 md:py-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:pointer-events-none transition text-xs md:text-sm inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5"><use href="#icon-chevron-left"/></svg>
+              <span>上一页</span>
+            </button>
+            <span class="text-[11px] md:text-xs font-medium px-2 py-0.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shrink-0">
+              <strong class="text-indigo-600 dark:text-indigo-400">{{ currentPage + 1 }}</strong> / {{ totalPages }}
+            </span>
+            <button @click="nextPage" :disabled="currentPage >= totalPages - 1" class="px-1.5 py-1 md:px-2 md:py-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:pointer-events-none transition text-xs md:text-sm inline-flex items-center gap-1">
+              <span>下一页</span>
+              <svg class="w-3.5 h-3.5"><use href="#icon-chevron-right"/></svg>
+            </button>
+          </div>
+
+          <!-- 换个随机手写效果 & 缩放控制 (桌面完整 / 手机简化) -->
+          <div class="flex items-center gap-2 md:gap-3">
+            <button @click="reRollSeed" class="hidden sm:flex text-xs font-semibold px-2.5 md:px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5"><use href="#icon-dice"/></svg>
+              <span>换个随机效果</span>
+            </button>
+
+            <div class="hidden sm:block h-4 w-[1px] bg-gray-300 dark:bg-gray-700"></div>
+
+            <div class="flex items-center gap-1 text-xs">
+              <button @click="zoomOut" title="缩小" class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded inline-flex items-center justify-center text-gray-600 dark:text-gray-300">
+                <svg class="w-3.5 h-3.5"><use href="#icon-zoom-out"/></svg>
+              </button>
+              <span class="w-10 md:w-12 text-center font-mono text-[11px] md:text-xs">{{ Math.round(zoomScale * 100) }}%</span>
+              <button @click="zoomIn" title="放大" class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded inline-flex items-center justify-center text-gray-600 dark:text-gray-300">
+                <svg class="w-3.5 h-3.5"><use href="#icon-zoom-in"/></svg>
+              </button>
+              <button @click="zoomFit" class="px-1.5 py-0.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 text-[11px]">适屏</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 画布预览视口 (居中展示，溢出时保持顶部与左侧完整可滚动) -->
+        <div class="flex-1 overflow-auto p-2 sm:p-4 md:p-8 flex relative select-none" ref="canvasViewport">
+          <!-- 加载中浮层 -->
+          <div v-if="isRendering" class="absolute inset-0 bg-white/40 dark:bg-gray-950/40 backdrop-blur-[1px] z-20 flex items-center justify-center">
+            <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-1.5 rounded-full shadow-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+              <svg class="w-3.5 h-3.5 animate-spin"><use href="#icon-spinner"/></svg>
+              <span>正在流式渲染...</span>
+            </div>
+          </div>
+
+          <!-- 纸张卡片 -->
+          <div class="m-auto relative transition-all duration-100 shadow-xl rounded border border-gray-300/80 dark:border-gray-700 bg-white shrink-0">
+            <img 
+              v-if="previewImageUrl" 
+              :src="previewImageUrl" 
+              alt="手写预览" 
+              class="max-w-none block rounded"
+              :style="{ width: previewWidth ? (previewWidth * zoomScale) + 'px' : 'auto' }"
+            />
+            <div
+              v-else
+              class="flex items-center justify-center text-gray-400 text-sm"
+              :style="{ width: (800 * zoomScale) + 'px', height: (1130 * zoomScale) + 'px' }"
+            >
+              渲染就绪中...
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部导出操作栏 (响应式折叠/按钮组) -->
+        <footer class="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-2 md:px-4 md:h-14 flex flex-col md:flex-row items-center justify-between shrink-0 gap-2">
+          <div class="hidden 2xl:block min-w-0 flex-1 truncate text-xs text-gray-500 mr-2" title="支持 1:1 物理尺寸输出，可直接连接打印机打印">
+            支持 1:1 物理尺寸输出，可直接连接打印机打印
+          </div>
+          <div class="w-full md:w-auto md:ml-auto flex flex-wrap items-center justify-between md:justify-end gap-1.5 shrink-0 whitespace-nowrap">
+            <button @click="openExportsFolder" title="在访达中打开导出文件夹" class="flex-1 md:flex-none text-[11px] md:text-xs px-2.5 py-1.5 md:py-2 rounded-lg border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition inline-flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5"><use href="#icon-folder"/></svg>
+              <span>导出目录</span>
+            </button>
+            <button @click="copyCurrentImage" class="flex-1 md:flex-none text-[11px] md:text-xs px-2.5 py-1.5 md:py-2 rounded-lg border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition inline-flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5"><use href="#icon-copy"/></svg>
+              <span>复制</span>
+            </button>
+            <button @click="exportSingleImage" class="flex-1 md:flex-none text-[11px] md:text-xs px-2.5 py-1.5 md:py-2 rounded-lg border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition inline-flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5"><use href="#icon-download"/></svg>
+              <span>单页图</span>
+            </button>
+            <button @click="exportZip" class="flex-1 md:flex-none text-[11px] md:text-xs px-2.5 py-1.5 md:py-2 rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950 font-medium transition inline-flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5"><use href="#icon-archive"/></svg>
+              <span>全部图片</span>
+            </button>
+            <button @click="exportPdf" :disabled="isExporting" class="flex-1 md:flex-none text-[11px] md:text-xs px-2.5 md:px-3.5 py-1.5 md:py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-md shadow-indigo-600/20 transition inline-flex items-center justify-center gap-1.5">
+              <svg v-if="!isExporting" class="w-3.5 h-3.5"><use href="#icon-file-pdf"/></svg>
+              <svg v-else class="w-3.5 h-3.5 animate-spin"><use href="#icon-spinner"/></svg>
+              <span v-if="isExporting">导出中...</span>
+              <span v-else>导出 PDF</span>
+            </button>
+            <button @click="exportDocx" :disabled="isExportingDocx" class="flex-1 md:flex-none text-[11px] md:text-xs px-2.5 md:px-3.5 py-1.5 md:py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-md shadow-blue-600/20 transition inline-flex items-center justify-center gap-1.5">
+              <svg v-if="!isExportingDocx" class="w-3.5 h-3.5"><use href="#icon-file-edit"/></svg>
+              <svg v-else class="w-3.5 h-3.5 animate-spin"><use href="#icon-spinner"/></svg>
+              <span v-if="isExportingDocx">生成中...</span>
+              <span v-else>导出 DOCX</span>
+            </button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- 右栏：字体、纸张底图与随机抖动参数面板 (桌面固定 / 手机Tab激活) -->
+      <aside 
+        v-show="isDesktop || mobileTab === 'params'"
+        class="w-full lg:w-80 xl:w-96 border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col shrink-0 h-full overflow-y-auto"
+      >
+        <!-- 标签页头部切换 -->
+        <div class="flex border-b border-gray-200 dark:border-gray-800 px-4 pt-3 gap-2 shrink-0">
+          <button 
+            @click="activeTab = 'layout'" 
+            :class="['pb-2 text-xs font-semibold px-2 border-b-2 transition', activeTab === 'layout' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-gray-500 hover:text-gray-700']"
+          >
+            排版与纸张
+          </button>
+          <button 
+            @click="activeTab = 'jitter'" 
+            :class="['pb-2 text-xs font-semibold px-2 border-b-2 transition', activeTab === 'jitter' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-gray-500 hover:text-gray-700']"
+          >
+            抖动与涂改
+          </button>
+          <button 
+            @click="activeTab = 'presets'" 
+            :class="['pb-2 text-xs font-semibold px-2 border-b-2 transition', activeTab === 'presets' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-gray-500 hover:text-gray-700']"
+          >
+            风格预设
+          </button>
+        </div>
+
+        <div class="p-4 md:p-5 space-y-5 flex-1 overflow-y-auto">
+          
+          <!-- TAB 1: 排版与纸张 -->
+          <div v-show="activeTab === 'layout'" class="space-y-4 md:space-y-5">
+            <!-- 字体选择 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-gray-700 dark:text-gray-300">手写字体</label>
+                <input type="file" ref="fontInput" @change="handleFontUpload" accept=".ttf,.otf,.ttc" class="hidden">
+                <button @click="$refs.fontInput.click()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">＋上传字体</button>
+              </div>
+              <select v-model="form.font_id" @change="triggerRender" class="w-full text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-2.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                <option v-for="f in fontList" :key="f.id" :value="f.id">{{ f.name }}</option>
+              </select>
+            </div>
+
+            <!-- 背景纸张选择 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-gray-700 dark:text-gray-300">纸张背景</label>
+                <input type="file" ref="paperInput" @change="handlePaperUpload" accept=".png,.jpg,.jpeg,.webp" class="hidden">
+                <button @click="$refs.paperInput.click()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">＋上传底图</button>
+              </div>
+              <select v-model="form.paper_id" @change="onPaperChange" class="w-full text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-2.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                <option v-for="p in paperList" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+              <!-- 一字一格对齐开关（作文稿纸模式） -->
+              <label class="mt-2.5 flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 cursor-pointer select-none">
+                <div class="flex flex-col">
+                  <span class="text-xs font-medium text-gray-700 dark:text-gray-200">一字一格对齐（作文格模式）</span>
+                  <span class="text-[10px] text-gray-400">切换 400 字作文纸时自动开启并校准格子</span>
+                </div>
+                <input type="checkbox" v-model="form.is_grid" @change="triggerRender" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0">
+              </label>
+            </div>
+
+            <!-- 墨水颜色 -->
+            <div>
+              <label class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">墨水颜色</label>
+              <div class="flex items-center gap-2">
+                <input type="color" v-model="form.fill" @change="triggerRender" class="w-8 h-8 rounded border border-gray-300 cursor-pointer p-0 bg-transparent shrink-0">
+                <div class="flex gap-2 flex-1">
+                  <button v-for="c in presetColors" :key="c.hex" @click="form.fill = c.hex; triggerRender()" :title="c.name" class="w-6 h-6 rounded-full border border-gray-300 shadow-sm" :style="{ backgroundColor: c.hex }"></button>
+                </div>
+              </div>
+            </div>
+
+            <hr class="border-gray-100 dark:border-gray-800">
+
+            <!-- 字号滑块 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">字体大小</span>
+                <span class="font-mono font-medium">{{ form.font_size }} px</span>
+              </div>
+              <input type="range" min="40" max="140" v-model.number="form.font_size" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 行间距滑块 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">行间距</span>
+                <span class="font-mono font-medium">{{ form.line_spacing }} px</span>
+              </div>
+              <input type="range" min="60" max="180" v-model.number="form.line_spacing" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 字间距滑块 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">字间距 (支持负紧凑)</span>
+                <span class="font-mono font-medium">{{ form.word_spacing }} px</span>
+              </div>
+              <input type="range" min="-15" max="30" v-model.number="form.word_spacing" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 边距四向设置 -->
+            <div>
+              <label class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2 block">页边距 (上下左右 px)</label>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span class="text-gray-400 text-[10px]">上边距</span>
+                  <input type="number" v-model.number="form.margins.top" @change="triggerRender" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-1.5">
+                </div>
+                <div>
+                  <span class="text-gray-400 text-[10px]">下边距</span>
+                  <input type="number" v-model.number="form.margins.bottom" @change="triggerRender" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-1.5">
+                </div>
+                <div>
+                  <span class="text-gray-400 text-[10px]">左边距</span>
+                  <input type="number" v-model.number="form.margins.left" @change="triggerRender" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-1.5">
+                </div>
+                <div>
+                  <span class="text-gray-400 text-[10px]">右边距</span>
+                  <input type="number" v-model.number="form.margins.right" @change="triggerRender" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-1.5">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: 抖动与涂改 (核心) -->
+          <div v-show="activeTab === 'jitter'" class="space-y-4 md:space-y-5">
+            <!-- 模仿手写涂改控制卡片 -->
+            <div class="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-xs font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"><use href="#icon-smudge"/></svg>
+                    <span>模仿手写涂改</span>
+                    <span v-if="lastSmudgeCount > 0" class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/70 text-amber-700 dark:text-amber-300">
+                      {{ lastSmudgeCount }} 处
+                    </span>
+                  </h4>
+                  <p class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">模拟提笔写错→涂掉→重写正确字，正文不丢字</p>
+                </div>
+                <label class="inline-flex items-center cursor-pointer shrink-0">
+                  <input type="checkbox" v-model="form.smudge.enabled" @change="triggerRender" class="sr-only peer">
+                  <div class="w-9 h-5 bg-gray-300 dark:bg-gray-700 peer-checked:bg-indigo-600 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:bg-white after:rounded-full after:transition-all peer-checked:after:translate-x-4"></div>
+                </label>
+              </div>
+
+              <!-- 自动涂改频率（仅开启自动模拟时展示） -->
+              <div v-if="form.smudge.enabled">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-gray-600 dark:text-gray-300">自动涂改频率</span>
+                  <span class="font-mono font-medium text-indigo-600 dark:text-indigo-400">约 {{ (form.smudge.rate * 100).toFixed(1) }} 处 / 100字</span>
+                </div>
+                <input type="range" min="0.005" max="0.10" step="0.005" v-model.number="form.smudge.rate" @input="triggerDebounceRender" class="w-full slider-track py-1">
+              </div>
+
+              <!-- 涂改笔迹样式 -->
+              <div>
+                <label class="text-xs text-gray-600 dark:text-gray-300 mb-1 block">涂改笔迹样式</label>
+                <select v-model="form.smudge.style" @change="triggerRender" class="w-full text-xs bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  <option value="mixed">自然混合（斜划 + 乱线 + 删除线）</option>
+                  <option value="slash">随手斜划 / 双斜杠</option>
+                  <option value="scribble">来回乱线涂抹（Z字涂团）</option>
+                  <option value="strikethrough">手写双横删除线</option>
+                  <option value="whiteout">修正带 / 涂改液遮盖</option>
+                </select>
+              </div>
+
+              <!-- 涂改笔迹力度 -->
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-gray-600 dark:text-gray-300">笔迹粗细与力度</span>
+                  <span class="font-mono font-medium">{{ form.smudge.intensity.toFixed(1) }}x</span>
+                </div>
+                <input type="range" min="0.6" max="1.6" step="0.1" v-model.number="form.smudge.intensity" @input="triggerDebounceRender" class="w-full slider-track py-1">
+              </div>
+
+              <div class="flex items-start gap-1.5 text-[10px] text-amber-800/80 dark:text-amber-300/80 leading-relaxed">
+                <svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"><use href="#icon-bulb"/></svg>
+                <p>
+                  无需开启自动开关，也可在左侧正文输入 <code class="px-1 py-0.5 rounded bg-white/80 dark:bg-gray-900 font-mono">~~错字~~</code> 或点击「标记涂改」精准指定涂改词句。
+                </p>
+              </div>
+            </div>
+
+            <hr class="border-gray-100 dark:border-gray-800">
+
+            <p class="text-xs text-gray-500 leading-relaxed">
+              随机扰动是模拟真实手写精髓，数值越大越随意潦草，数值越小越工整端正。
+            </p>
+
+            <!-- 字号起伏抖动 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">字号起伏 (忽大忽小)</span>
+                <span class="font-mono font-medium">{{ form.jitter.font_size_sigma }}</span>
+              </div>
+              <input type="range" min="0" max="8" step="0.5" v-model.number="form.jitter.font_size_sigma" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 字间距疏密抖动 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">字距波动 (疏密不均)</span>
+                <span class="font-mono font-medium">{{ form.jitter.word_spacing_sigma }}</span>
+              </div>
+              <input type="range" min="0" max="8" step="0.5" v-model.number="form.jitter.word_spacing_sigma" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 行间距起伏抖动 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">行距起伏 (行起伏波浪)</span>
+                <span class="font-mono font-medium">{{ form.jitter.line_spacing_sigma }}</span>
+              </div>
+              <input type="range" min="0" max="8" step="0.5" v-model.number="form.jitter.line_spacing_sigma" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 笔画横向偏移抖动 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">笔画横向微移 (左右错位)</span>
+                <span class="font-mono font-medium">{{ form.jitter.perturb_x_sigma }}</span>
+              </div>
+              <input type="range" min="0" max="6" step="0.2" v-model.number="form.jitter.perturb_x_sigma" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 笔画纵向偏移抖动 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">笔画纵向微移 (上下错位)</span>
+                <span class="font-mono font-medium">{{ form.jitter.perturb_y_sigma }}</span>
+              </div>
+              <input type="range" min="0" max="6" step="0.2" v-model.number="form.jitter.perturb_y_sigma" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+
+            <!-- 笔画旋转倾斜角度抖动 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-600 dark:text-gray-400">笔画旋转偏转 (倾斜抖动)</span>
+                <span class="font-mono font-medium">{{ form.jitter.perturb_theta_sigma }}</span>
+              </div>
+              <input type="range" min="0" max="0.15" step="0.01" v-model.number="form.jitter.perturb_theta_sigma" @input="triggerDebounceRender" class="w-full slider-track py-2">
+            </div>
+          </div>
+
+          <!-- TAB 3: 风格预设 -->
+          <div v-show="activeTab === 'presets'" class="space-y-3">
+            <p class="text-xs text-gray-500 mb-2">一键应用精心调校的手写风格参数：</p>
+
+            <div 
+              v-for="p in presets" 
+              :key="p.name" 
+              @click="applyPreset(p)"
+              class="p-3 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-indigo-500 dark:hover:border-indigo-500 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 cursor-pointer transition active:scale-[0.98]"
+            >
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0"><use :href="'#' + p.icon"/></svg>
+                  <span>{{ p.name }}</span>
+                </h4>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500">{{ p.tag }}</span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-1">{{ p.desc }}</p>
+            </div>
+          </div>
+
+        </div>
+      </aside>
+
+    </div>
+
+    <!-- 移动端专属底部导航栏 (手机可见，大屏隐藏) -->
+    <nav class="lg:hidden h-14 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur flex items-center justify-around shrink-0 z-30 px-2">
+      <!-- 文本 Tab -->
+      <button 
+        @click="mobileTab = 'editor'" 
+        :class="['flex-1 py-1.5 flex flex-col items-center justify-center gap-1 text-xs transition', mobileTab === 'editor' ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-500 dark:text-gray-400']"
+      >
+        <svg class="w-4 h-4"><use href="#icon-file-edit"/></svg>
+        <span>输入文本</span>
+      </button>
+
+      <!-- 预览 Tab (核心) -->
+      <button 
+        @click="mobileTab = 'preview'" 
+        :class="['flex-1 py-1.5 flex flex-col items-center justify-center gap-1 text-xs transition relative', mobileTab === 'preview' ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-500 dark:text-gray-400']"
+      >
+        <svg class="w-4 h-4"><use href="#icon-eye"/></svg>
+        <span>手写预览</span>
+        <span v-if="isRendering" class="w-1.5 h-1.5 rounded-full bg-indigo-600 absolute top-1 right-1/4 animate-ping"></span>
+      </button>
+
+      <!-- 参数 Tab -->
+      <button 
+        @click="mobileTab = 'params'" 
+        :class="['flex-1 py-1.5 flex flex-col items-center justify-center gap-1 text-xs transition', mobileTab === 'params' ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-500 dark:text-gray-400']"
+      >
+        <svg class="w-4 h-4"><use href="#icon-sliders"/></svg>
+        <span>字体/抖动</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <script>
+    const { createApp, ref, computed, onMounted, onBeforeUnmount } = Vue;
+
+    createApp({
+      setup() {
+        const isDark = ref(false);
+        const activeTab = ref('layout');
+        const mobileTab = ref('preview'); // 移动端激活Tab: 'editor' | 'preview' | 'params'
+        const isDesktop = ref(window.innerWidth >= 1024);
+
+        const textEditor = ref(null);
+        const text = ref(`从明天起，做一个幸福的人。\n喂马、劈柴，周游世界。\n从明天起，关心粮食和蔬菜。\n我有一所房子，面朝大海，春暖花开。\n\n从明天起，和每一个亲人通信。\n告诉他们我的幸福，那幸福的闪电告诉我的。\n我将告诉每一个人。给每一条河每一座山取一个温暖的名字。\n陌生人，我也为你祝福。\n愿你有一个灿烂的前程，愿你有情人终成眷属，愿你在尘世获得幸福。\n我只愿面朝大海，春暖花开。`);
+        
+        const fontList = ref([]);
+        const paperList = ref([]);
+        const currentPage = ref(0);
+        const totalPages = ref(1);
+        const previewImageUrl = ref('');
+        const previewWidth = ref(800);
+        const isRendering = ref(false);
+        const isExporting = ref(false);
+        const isExportingDocx = ref(false);
+        const isLoadingFile = ref(false);
+        const lastRenderTime = ref(0);
+        const lastSmudgeCount = ref(0);
+        const zoomScale = ref(0.65);
+        let debounceTimer = null;
+
+        const presetColors = [
+          { name: '碳素黑', hex: '#111111' },
+          { name: '纯深蓝', hex: '#1a365d' },
+          { name: '蓝黑墨水', hex: '#233044' },
+          { name: '朱红色', hex: '#991b1b' },
+          { name: '圆珠笔蓝', hex: '#1d4ed8' },
+        ];
+
+        const presets = [
+          {
+            icon: 'icon-preset-neat',
+            name: '规整端正型',
+            tag: '正式/作业',
+            desc: '微弱随机抖动，排版规矩整洁，适于正式文档、答题与作业。',
+            jitter: { font_size_sigma: 1.0, word_spacing_sigma: 1.5, line_spacing_sigma: 1.2, perturb_x_sigma: 0.8, perturb_y_sigma: 0.8, perturb_theta_sigma: 0.02 }
+          },
+          {
+            icon: 'icon-preset-pen',
+            name: '自然随笔型',
+            tag: '日常笔记',
+            desc: '最逼真的人类日常手写效果，字距与行距有轻微自然波动。',
+            jitter: { font_size_sigma: 2.5, word_spacing_sigma: 2.8, line_spacing_sigma: 2.2, perturb_x_sigma: 1.4, perturb_y_sigma: 1.4, perturb_theta_sigma: 0.05 }
+          },
+          {
+            icon: 'icon-preset-bolt',
+            name: '匆忙赶工型',
+            tag: '快速抄写',
+            desc: '字形大小错落，笔画偏转明显，还原考前或假末突击手抄状态。',
+            jitter: { font_size_sigma: 4.0, word_spacing_sigma: 4.5, line_spacing_sigma: 3.5, perturb_x_sigma: 2.2, perturb_y_sigma: 2.2, perturb_theta_sigma: 0.08 }
+          },
+          {
+            icon: 'icon-preset-feather',
+            name: '随意草写型',
+            tag: '草书风格',
+            desc: '大幅笔触旋转与起伏偏移，适合草书手写字体。',
+            jitter: { font_size_sigma: 5.5, word_spacing_sigma: 5.5, line_spacing_sigma: 4.5, perturb_x_sigma: 3.0, perturb_y_sigma: 3.0, perturb_theta_sigma: 0.12 }
+          }
+        ];
+
+        const form = ref({
+          font_id: '',
+          font_size: 56,
+          paper_id: 'composition_green',
+          fill: '#111111',
+          line_spacing: 94,
+          word_spacing: 14,
+          margins: { top: 235, bottom: 200, left: 134, right: 120 },
+          jitter: {
+            font_size_sigma: 2.0,
+            word_spacing_sigma: 2.0,
+            line_spacing_sigma: 2.0,
+            perturb_x_sigma: 1.4,
+            perturb_y_sigma: 1.4,
+            perturb_theta_sigma: 0.05,
+          },
+          smudge: {
+            enabled: false,
+            rate: 0.025,
+            style: 'mixed',
+            manual_enabled: true,
+            intensity: 1.0,
+          },
+          seed: Math.floor(Math.random() * 1000000),
+          is_grid: true,
+        });
+
+        const textCharCount = computed(() => text.value.replace(/~~/g, '').replace(/\s+/g, '').length);
+
+        const toggleDark = () => {
+          isDark.value = !isDark.value;
+          if (isDark.value) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        };
+
+        const handleResize = () => {
+          isDesktop.value = window.innerWidth >= 1024;
+          if (!isDesktop.value) {
+            zoomFit();
+          }
+        };
+
+        const zoomFit = () => {
+          const w = window.innerWidth;
+          if (w < 640) {
+            zoomScale.value = Math.max(0.35, Math.min(0.48, (w - 24) / 800));
+          } else if (w < 1024) {
+            zoomScale.value = Math.max(0.45, Math.min(0.65, (w - 48) / 800));
+          } else {
+            zoomScale.value = 0.65;
+          }
+        };
+
+        const loadInitData = async () => {
+          try {
+            const [fontsRes, papersRes] = await Promise.all([
+              fetch('/api/fonts').then(r => r.json()),
+              fetch('/api/papers').then(r => r.json()),
+            ]);
+            fontList.value = fontsRes;
+            paperList.value = papersRes;
+
+            // 优先选择新内置的悠哉自然手写体，其次伯乐国槐
+            const yozaiFont = fontList.value.find(f => f.id.includes('yozai'));
+            const boleFont = fontList.value.find(f => f.id.includes('bole_huai'));
+            if (yozaiFont) {
+              form.value.font_id = yozaiFont.id;
+            } else if (boleFont) {
+              form.value.font_id = boleFont.id;
+            } else if (fontList.value.length > 0) {
+              form.value.font_id = fontList.value[0].id;
+            }
+
+            // 优先选择国标 400 字绿格作文纸，并同步全部推荐参数
+            const defaultPaper = paperList.value.find(p => p.id === 'composition_green')
+              || paperList.value.find(p => p.id === 'official_grid')
+              || paperList.value[0];
+            if (defaultPaper) {
+              form.value.paper_id = defaultPaper.id;
+              applyPaperRecommendations(defaultPaper);
+            }
+
+            zoomFit();
+            triggerRender();
+          } catch (e) {
+            console.error('加载配置失败', e);
+          }
+        };
+
+        const triggerRender = async () => {
+          isRendering.value = true;
+          try {
+            const payload = {
+              ...form.value,
+              text: text.value,
+              page_index: currentPage.value,
+            };
+            const res = await fetch('/api/render/preview', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }).then(r => r.json());
+
+            previewImageUrl.value = res.image_data;
+            totalPages.value = res.total_pages;
+            currentPage.value = res.page_index;
+            lastRenderTime.value = res.render_time_ms;
+            lastSmudgeCount.value = res.smudge_count || 0;
+            previewWidth.value = 800;
+          } catch (e) {
+            console.error('渲染失败', e);
+          } finally {
+            isRendering.value = false;
+          }
+        };
+
+        const triggerDebounceRender = () => {
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            triggerRender();
+          }, 350);
+        };
+
+        const onTextChange = () => {
+          triggerDebounceRender();
+        };
+
+        const applyPaperRecommendations = (p) => {
+          if (!p) return;
+          if (p.recommended_margins) {
+            form.value.margins = { ...p.recommended_margins };
+          }
+          if (typeof p.recommended_line_spacing === 'number') {
+            form.value.line_spacing = p.recommended_line_spacing;
+          }
+          if (typeof p.recommended_font_size === 'number') {
+            form.value.font_size = p.recommended_font_size;
+          }
+          if (typeof p.recommended_word_spacing === 'number') {
+            form.value.word_spacing = p.recommended_word_spacing;
+          }
+          if (typeof p.recommended_is_grid === 'boolean') {
+            form.value.is_grid = p.recommended_is_grid;
+          }
+        };
+
+        const onPaperChange = () => {
+          const p = paperList.value.find(item => item.id === form.value.paper_id);
+          applyPaperRecommendations(p);
+          currentPage.value = 0;
+          triggerRender();
+        };
+
+        const insertSmudgeMarkup = () => {
+          const el = textEditor.value;
+          const val = text.value || '';
+          if (!el) {
+            text.value = val + '~~错字~~';
+            triggerRender();
+            return;
+          }
+          const start = el.selectionStart ?? val.length;
+          const end = el.selectionEnd ?? val.length;
+          const selected = val.slice(start, end);
+          const inner = selected || '错字';
+          const wrapped = `~~${inner}~~`;
+          text.value = val.slice(0, start) + wrapped + val.slice(end);
+          setTimeout(() => {
+            el.focus();
+            if (selected) {
+              el.setSelectionRange(start + wrapped.length, start + wrapped.length);
+            } else {
+              el.setSelectionRange(start + 2, start + 2 + inner.length);
+            }
+          }, 0);
+          triggerDebounceRender();
+        };
+
+        const reRollSeed = () => {
+          form.value.seed = Math.floor(Math.random() * 1000000);
+          triggerRender();
+        };
+
+        const prevPage = () => {
+          if (currentPage.value > 0) {
+            currentPage.value--;
+            triggerRender();
+          }
+        };
+
+        const nextPage = () => {
+          if (currentPage.value < totalPages.value - 1) {
+            currentPage.value++;
+            triggerRender();
+          }
+        };
+
+        const zoomIn = () => { zoomScale.value = Math.min(2.0, zoomScale.value + 0.08); };
+        const zoomOut = () => { zoomScale.value = Math.max(0.25, zoomScale.value - 0.08); };
+
+        const applyPreset = (preset) => {
+          form.value.jitter = { ...preset.jitter };
+          triggerRender();
+          if (!isDesktop.value) {
+            mobileTab.value = 'preview';
+          }
+        };
+
+        const clearText = () => {
+          text.value = '';
+          triggerRender();
+        };
+
+        const formatText = async (action) => {
+          try {
+            const body = {
+              text: text.value,
+              auto_indent: action === 'indent',
+              remove_extra_blank_lines: action === 'blank_lines',
+              clean_spaces: action === 'spaces'
+            };
+            const res = await fetch('/api/document/format', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            }).then(r => r.json());
+            text.value = res.text;
+            triggerRender();
+          } catch (e) {
+            console.error('排版失败', e);
+          }
+        };
+
+        const handleFileUpload = async (event) => {
+          const file = event.target.files[0];
+          if (!file) return;
+          isLoadingFile.value = true;
+          const formData = new FormData();
+          formData.append('file', file);
+          try {
+            const res = await fetch('/api/document/parse', {
+              method: 'POST',
+              body: formData
+            }).then(r => r.json());
+            text.value = res.text;
+            currentPage.value = 0;
+            triggerRender();
+            if (!isDesktop.value) {
+              mobileTab.value = 'preview';
+            }
+          } catch (e) {
+            alert('解析文件失败: ' + e.message);
+          } finally {
+            isLoadingFile.value = false;
+            event.target.value = '';
+          }
+        };
+
+        const handleFontUpload = async (event) => {
+          const file = event.target.files[0];
+          if (!file) return;
+          const formData = new FormData();
+          formData.append('file', file);
+          try {
+            const res = await fetch('/api/fonts/upload', { method: 'POST', body: formData }).then(r => r.json());
+            await loadInitData();
+            form.value.font_id = res.id;
+            triggerRender();
+          } catch (e) {
+            alert('上传字体失败: ' + e.message);
+          } finally {
+            event.target.value = '';
+          }
+        };
+
+        const handlePaperUpload = async (event) => {
+          const file = event.target.files[0];
+          if (!file) return;
+          const formData = new FormData();
+          formData.append('file', file);
+          try {
+            const res = await fetch('/api/papers/upload', { method: 'POST', body: formData }).then(r => r.json());
+            await loadInitData();
+            form.value.paper_id = res.id;
+            triggerRender();
+          } catch (e) {
+            alert('上传底图失败: ' + e.message);
+          } finally {
+            event.target.value = '';
+          }
+        };
+
+        const exportPdf = async () => {
+          isExporting.value = true;
+          try {
+            const payload = { ...form.value, text: text.value };
+            const res = await fetch('/api/export/pdf', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `handright_export_${Date.now()}.pdf`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+          } catch (e) {
+            alert('导出 PDF 失败: ' + e.message);
+          } finally {
+            isExporting.value = false;
+          }
+        };
+
+        const exportDocx = async () => {
+          isExportingDocx.value = true;
+          try {
+            const payload = { ...form.value, text: text.value };
+            const res = await fetch('/api/export/docx', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+              const err = await res.json();
+              throw new Error(err.detail || '导出失败');
+            }
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `handright_export_${Date.now()}.docx`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+          } catch (e) {
+            alert('导出 Word (DOCX) 失败: ' + e.message);
+          } finally {
+            isExportingDocx.value = false;
+          }
+        };
+
+        const exportZip = async () => {
+          try {
+            const payload = { ...form.value, text: text.value };
+            const res = await fetch('/api/export/zip', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `handright_images_${Date.now()}.zip`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+          } catch (e) {
+            alert('导出 ZIP 失败: ' + e.message);
+          }
+        };
+
+        const exportSingleImage = async () => {
+          if (!previewImageUrl.value) return;
+          try {
+            await fetch('/api/export/save-image', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                data_url: previewImageUrl.value,
+                page: currentPage.value + 1
+              })
+            });
+          } catch (e) {}
+          const a = document.createElement('a');
+          a.href = previewImageUrl.value;
+          a.download = `handright_page_${currentPage.value + 1}.webp`;
+          a.click();
+        };
+
+        const openExportsFolder = async () => {
+          try {
+            const res = await fetch('/api/exports/open', { method: 'POST' });
+            if (!res.ok) {
+              const err = await res.json();
+              throw new Error(err.detail || '打开失败');
+            }
+          } catch (e) {
+            alert('打开导出文件夹失败: ' + e.message);
+          }
+        };
+
+        const copyCurrentImage = async () => {
+          try {
+            const res = await fetch(previewImageUrl.value);
+            const blob = await res.blob();
+            await navigator.clipboard.write([
+              new ClipboardItem({ [blob.type]: blob })
+            ]);
+            alert('已将当前手写页图片复制到剪贴板！');
+          } catch (e) {
+            alert('复制到剪贴板失败，请使用“单页图”直接保存。');
+          }
+        };
+
+        onMounted(() => {
+          window.addEventListener('resize', handleResize);
+          loadInitData();
+        });
+
+        onBeforeUnmount(() => {
+          window.removeEventListener('resize', handleResize);
+        });
+
+        return {
+          isDark,
+          activeTab,
+          mobileTab,
+          isDesktop,
+          textEditor,
+          text,
+          form,
+          fontList,
+          paperList,
+          presetColors,
+          presets,
+          currentPage,
+          totalPages,
+          previewImageUrl,
+          previewWidth,
+          isRendering,
+          isExporting,
+          isExportingDocx,
+          isLoadingFile,
+          lastRenderTime,
+          lastSmudgeCount,
+          zoomScale,
+          textCharCount,
+          toggleDark,
+          onTextChange,
+          onPaperChange,
+          insertSmudgeMarkup,
+          triggerRender,
+          triggerDebounceRender,
+          reRollSeed,
+          prevPage,
+          nextPage,
+          zoomIn,
+          zoomOut,
+          zoomFit,
+          applyPreset,
+          clearText,
+          formatText,
+          handleFileUpload,
+          handleFontUpload,
+          handlePaperUpload,
+          exportPdf,
+          exportDocx,
+          exportZip,
+          exportSingleImage,
+          openExportsFolder,
+          copyCurrentImage,
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

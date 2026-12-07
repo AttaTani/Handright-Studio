@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  handright-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: handright-service
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/fonts:/app/data/fonts
+      - ./data/papers:/app/data/papers
+      - ./data/exports:/app/data/exports
+    environment:
+      - MAX_RENDER_WORKERS=2
+      - PREVIEW_QUALITY=80
+      - PREVIEW_MAX_WIDTH=1200

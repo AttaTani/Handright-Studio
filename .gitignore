@@ -1,21 +1,62 @@
 # CPython
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+*.so
+*.dylib
 
 # Packaging and Distributing
 /build/
 /dist/
 /*.egg-info/
 
-# Pycharm
-/.idea/
+# Rust build artifacts
+/rust_kernel/target/
+Cargo.lock
 
-# Test
+# IDE & OS Metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Test & Coverage
 .pytest_cache/
-/.tox/
+.tox/
+.coverage
+htmlcov/
 
-# virtualenv
-/venv/
+# Virtual Environments
+venv/
+.venv/
+.venv*/
+ENV/
 
-# mypy
-.mypy_cache
+# Runtime user data & exports
+/data/exports/
+/data/fonts/*
+/data/papers/*
+!/data/fonts/.gitkeep
+!/data/papers/.gitkeep
+
+# Scratch & Temporary Drafts
+scratch/
+*.tmp
+*.log
+
+# Local internal design notes
+00_规范与指南_Standards/
+02_产品需求_PRD/
+03_技术方案_Architecture/
+04_资产与数据_Assets/
+DOCX_EXPORT_IMPLEMENTATION_PLAN.md
+GUI_DESIGN_PROPOSAL.md
+WEB_GUI_IMPLEMENTATION_PLAN.md
+
+# Web/Node Frontend (if applicable)
+node_modules/
+.npm/
+
+# Type Checking
+.mypy_cache/

@@ -1,10 +1,23 @@
 # coding: utf-8
 import itertools
 import math
+import os
 
 from handright._exceptions import *
 from handright._template import *
 from handright._util import *
+
+try:
+    if os.environ.get("HANDRIGHT_DISABLE_NATIVE") == "1":
+        raise ImportError("Native kernel disabled via HANDRIGHT_DISABLE_NATIVE=1")
+    import handright_native as _native_kernel
+except ImportError:
+    _native_kernel = None
+
+
+def is_native_kernel_enabled() -> bool:
+    """Return True if the Rust native pixel kernel is loaded and active."""
+    return _native_kernel is not None
 
 # While changing following constants, it is necessary to consider to rewrite the
 # relevant codes.
@@ -51,10 +64,41 @@ def handwrite(
         templates = template
     pages = _draft(text, templates, seed)
     renderer = _Renderer(templates, seed)
+    if mapper is map and _native_kernel is not None:
+        page_list = list(pages)
+        if len(page_list) > 1:
+            return iter(renderer.render_batch(page_list))
+        return map(renderer, page_list)
     return mapper(renderer, pages)
 
 
-def _draft(text, templates, seed=None) -> Iterator[Page]:
+def handwrite_with_boxes(
+        text: str,
+        template: Union[Template, Sequence[Template]],
+        seed: Hashable = None,
+        mapper: Callable[[Callable, Iterable], Iterable] = map,
+) -> List[Tuple[PIL.Image.Image, List[Tuple[int, int, int, int, int, int]]]]:
+    """Render handwritten pages alongside per-character layout bounding boxes.
+
+    Each page's box list contains tuples of:
+        (char_index, x1, y1, x2, y2, line_index)
+    where `char_index` indexes into the newline-normalized text.
+    """
+    if isinstance(template, Template):
+        templates = (template,)
+    else:
+        templates = template
+    boxes_out: List[List[Tuple[int, int, int, int, int, int]]] = []
+    pages = list(_draft(text, templates, seed, boxes_out=boxes_out))
+    renderer = _Renderer(templates, seed)
+    if mapper is map and _native_kernel is not None and len(pages) > 1:
+        images = renderer.render_batch(pages)
+    else:
+        images = list(mapper(renderer, pages))
+    return list(zip(images, boxes_out))
+
+
+def _draft(text, templates, seed=None, boxes_out=None) -> Iterator[Page]:
     text = _preprocess_text(text)
     template_iter = itertools.cycle(templates)
     num_iter = itertools.count()
@@ -63,7 +107,10 @@ def _draft(text, templates, seed=None) -> Iterator[Page]:
     while start < len(text):
         template = next(template_iter)
         page = Page(_INTERNAL_MODE, template.get_size(), _BLACK, next(num_iter))
-        start = _draw_page(page, text, start, template, rand)
+        page_boxes = [] if boxes_out is not None else None
+        start = _draw_page(page, text, start, template, rand, box_sink=page_boxes)
+        if boxes_out is not None:
+            boxes_out.append(page_boxes)
         yield page
 
 
@@ -89,7 +136,7 @@ def _check_template(page, tpl) -> None:
 
 
 def _draw_page(
-        page, text, start: int, tpl: Template, rand: random.Random
+        page, text, start: int, tpl: Template, rand: random.Random, box_sink=None
 ) -> int:
     _check_template(page, tpl)
 
@@ -105,7 +152,9 @@ def _draw_page(
     end_chars = tpl.get_end_chars()
 
     draw = page.draw()
+    font_cache = {font_size: tpl.get_font()}
     y = top_margin + line_spacing - font_size
+    line_idx = 0
     while y <= height - bottom_margin - font_size:
         x = left_margin
         while True:
@@ -121,22 +170,35 @@ def _draw_page(
                     and text[start] not in end_chars):
                 break
             if Feature.GRID_LAYOUT in tpl.get_features():
-                x = _grid_layout(draw, x, y, text[start], tpl, rand)
+                x = _grid_layout(
+                    draw, x, y, text[start], tpl, rand,
+                    box_sink=box_sink, char_idx=start, line_idx=line_idx,
+                    font_cache=font_cache,
+                )
             else:
-                x = _flow_layout(draw, x, y, text[start], tpl, rand)
+                x = _flow_layout(
+                    draw, x, y, text[start], tpl, rand,
+                    box_sink=box_sink, char_idx=start, line_idx=line_idx,
+                    font_cache=font_cache,
+                )
             start += 1
             if start == len(text):
                 return start
         y += line_spacing
+        line_idx += 1
     return start
 
 
 def _flow_layout(
-        draw, x, y, char, tpl: Template, rand: random.Random
+        draw, x, y, char, tpl: Template, rand: random.Random,
+        box_sink=None, char_idx: int = 0, line_idx: int = 0,
+        font_cache=None,
 ) -> float:
     xy = (round(x), round(gauss(rand, y, tpl.get_line_spacing_sigma())))
-    font = _get_font(tpl, rand)
-    offset = _draw_char(draw, char, xy, font)
+    font = _get_font(tpl, rand, font_cache=font_cache)
+    offset, bbox = _draw_char_with_bbox(draw, char, xy, font)
+    if box_sink is not None:
+        box_sink.append((char_idx, bbox[0], bbox[1], bbox[2], bbox[3], line_idx))
     x += gauss(
         rand,
         tpl.get_word_spacing() + offset,
@@ -146,22 +208,32 @@ def _flow_layout(
 
 
 def _grid_layout(
-        draw, x, y, char, tpl: Template, rand: random.Random
+        draw, x, y, char, tpl: Template, rand: random.Random,
+        box_sink=None, char_idx: int = 0, line_idx: int = 0,
+        font_cache=None,
 ) -> float:
     xy = (round(gauss(rand, x, tpl.get_word_spacing_sigma())),
           round(gauss(rand, y, tpl.get_line_spacing_sigma())))
-    font = _get_font(tpl, rand)
-    _ = _draw_char(draw, char, xy, font)
+    font = _get_font(tpl, rand, font_cache=font_cache)
+    _, bbox = _draw_char_with_bbox(draw, char, xy, font)
+    if box_sink is not None:
+        box_sink.append((char_idx, bbox[0], bbox[1], bbox[2], bbox[3], line_idx))
     x += tpl.get_word_spacing() + tpl.get_font().size
     return x
 
 
-def _get_font(tpl: Template, rand: random.Random):
+def _get_font(tpl: Template, rand: random.Random, font_cache=None):
     font = tpl.get_font()
     actual_font_size = max(round(
         gauss(rand, font.size, tpl.get_font_size_sigma())
     ), 0)
     if actual_font_size != font.size:
+        if font_cache is not None:
+            cached = font_cache.get(actual_font_size)
+            if cached is None:
+                cached = font.font_variant(size=actual_font_size)
+                font_cache[actual_font_size] = cached
+            return cached
         return font.font_variant(size=actual_font_size)
     return font
 
@@ -169,9 +241,17 @@ def _get_font(tpl: Template, rand: random.Random):
 def _draw_char(draw, char: str, xy: Tuple[int, int], font) -> int:
     """Draws a single char with the parameters and white color, and returns the
     offset."""
+    offset, _ = _draw_char_with_bbox(draw, char, xy, font)
+    return offset
+
+
+def _draw_char_with_bbox(
+        draw, char: str, xy: Tuple[int, int], font
+) -> Tuple[int, Tuple[int, int, int, int]]:
+    """Draws a single char and returns (advance_offset, (x1, y1, x2, y2))."""
     draw.text(xy, char, fill=_WHITE, font=font)
     left, top, right, bottom = font.getbbox(char)
-    return right - left
+    return right - left, (xy[0] + left, xy[1] + top, xy[0] + right, xy[1] + bottom)
 
 
 class _Renderer(object):
@@ -199,15 +279,85 @@ class _Renderer(object):
             self._rand.seed(a=self._hashed_seed + page.num)
         return self._perturb_and_merge(page)
 
+    def _page_seed(self, page_num: int) -> Optional[int]:
+        if self._hashed_seed is None:
+            return None
+        return (self._hashed_seed + page_num) & 0xFFFFFFFFFFFFFFFF
+
     def _perturb_and_merge(self, page) -> PIL.Image.Image:
         template = _get_template(self._templates, page.num)
         canvas = template.get_background().copy()
         bbox = page.image.getbbox()
         if bbox is None:
             return canvas
+        if _native_kernel is not None:
+            _, _, right, lower = bbox
+            if right >= _MAX_INT16_VALUE or lower >= _MAX_INT16_VALUE:
+                msg = "the width or height of backgrounds can not exceed {}".format(
+                    _MAX_INT16_VALUE - 1
+                )
+                raise BackgroundTooLargeError(msg)
+            width, height = page.size()
+            mask_bytes = _native_kernel.perturb_page_mask(
+                page.image.tobytes(),
+                width,
+                height,
+                bbox,
+                float(template.get_perturb_x_sigma()),
+                float(template.get_perturb_y_sigma()),
+                float(template.get_perturb_theta_sigma()),
+                self._page_seed(page.num),
+            )
+            mask_img = PIL.Image.frombytes(_INTERNAL_MODE, (width, height), mask_bytes)
+            canvas.paste(template.get_fill(), mask=mask_img)
+            return canvas
         strokes = _extract_strokes(page.matrix(), bbox)
         _draw_strokes(canvas.load(), strokes, template, self._rand)
         return canvas
+
+    def render_batch(self, pages: Sequence[Page]) -> List[PIL.Image.Image]:
+        """Render multiple pages in parallel via the Rust Rayon kernel."""
+        if _native_kernel is None:
+            return [self(page) for page in pages]
+
+        results: List[Optional[PIL.Image.Image]] = [None] * len(pages)
+        tasks = []
+        task_meta = []
+
+        for idx, page in enumerate(pages):
+            template = _get_template(self._templates, page.num)
+            canvas = template.get_background().copy()
+            bbox = page.image.getbbox()
+            if bbox is None:
+                results[idx] = canvas
+                continue
+            _, _, right, lower = bbox
+            if right >= _MAX_INT16_VALUE or lower >= _MAX_INT16_VALUE:
+                msg = "the width or height of backgrounds can not exceed {}".format(
+                    _MAX_INT16_VALUE - 1
+                )
+                raise BackgroundTooLargeError(msg)
+            width, height = page.size()
+            tasks.append((
+                page.image.tobytes(),
+                width,
+                height,
+                bbox,
+                float(template.get_perturb_x_sigma()),
+                float(template.get_perturb_y_sigma()),
+                float(template.get_perturb_theta_sigma()),
+                self._page_seed(page.num),
+            ))
+            task_meta.append((idx, canvas, template, width, height))
+
+        if tasks:
+            mask_list = _native_kernel.perturb_pages_batch(tasks)
+            for (idx, canvas, template, width, height), mask_bytes in zip(task_meta, mask_list):
+                mask_img = PIL.Image.frombytes(_INTERNAL_MODE, (width, height), mask_bytes)
+                canvas.paste(template.get_fill(), mask=mask_img)
+                results[idx] = canvas
+
+        return results  # type: ignore[return-value]
 
 
 def _to_picklable(templates: Sequence[Template]) -> Sequence[Template]:
